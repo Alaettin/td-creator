@@ -55,18 +55,18 @@ describe.skipIf(!lapp)("mit AAS-Lapp (ECLASS Advanced)", () => {
   });
 
   it("baut Identification mit Supplier, product_identifier und Manufacturer", () => {
-    const identification = baum.find((e) => e.idShort === "Identification_v010")!;
+    const identification = baum.find((e) => e.idShort === "Identification_ADN228_v010")!;
     expect(kinder(identification).map((e) => e.idShort)).toEqual([
-      "Supplier_v009",
-      "product_identifier_v001",
-      "Manufacturer_v010",
+      "Supplier_ADN199_v009",
+      "product_identifier_ABA671_v001",
+      "Manufacturer_ADN198_v010",
     ]);
-    const manufacturer = kinder(identification).find((e) => e.idShort === "Manufacturer_v010")!;
-    expect(kinder(manufacturer).map((e) => e.idShort)).toContain("Manufacturer_name_v002");
+    const manufacturer = kinder(identification).find((e) => e.idShort === "Manufacturer_ADN198_v010")!;
+    expect(kinder(manufacturer).map((e) => e.idShort)).toContain("Manufacturer_name_AAO677_v002");
   });
 
   it("behält leere Blöcke, ohne leere value-Liste (AAS 3.0 verbietet value: [])", () => {
-    const commercial = baum.find((e) => e.idShort === "Commercial_v009")!;
+    const commercial = baum.find((e) => e.idShort === "Commercial_ADR667_v009")!;
     expect(commercial).toBeDefined();
     expect("value" in commercial).toBe(false);
     expect(alleElemente(baum).filter((e) => Array.isArray(e.value) && e.value.length === 0)).toEqual([]);
@@ -115,12 +115,12 @@ describe("Advanced-Regeln", () => {
     const b = datei("b.json", [sm("B", [ident([prop("Name", "X#1"), prop("Marke", "X#2")])])], []);
     const { umgebung, bericht } = zusammenfuehren(vorlage, eintraegeAus(a, b), ADVANCED);
     const inhalt = bereichsInhalt(umgebung);
-    expect(inhalt.map((e) => e.idShort)).toEqual(["Identification_v010"]);
+    expect(inhalt.map((e) => e.idShort)).toEqual(["Identification_ADN228_v010"]);
     expect(kinder(inhalt[0]).map((e) => e.idShort)).toEqual(["Name", "Marke"]);
     expect(bericht.bloecke).toBe(1);
     expect(bericht.mehrfach).toEqual([
       {
-        idShort: "Identification_v010.Name",
+        idShort: "Identification_ADN228_v010.Name",
         semanticId: "X#1",
         quelle: "a.json › A",
         weitere: ["b.json › B"],
@@ -131,7 +131,7 @@ describe("Advanced-Regeln", () => {
   it("hält dieselbe Eigenschaft an zwei Orten in Advanced getrennt, in Basic einmal", () => {
     const d = datei("d.json", [sm("A", [prop("Name", "X#1"), ident([prop("Name", "X#1")])])], []);
     const advanced = bereichsInhalt(zusammenfuehren(vorlage, eintraegeAus(d), ADVANCED).umgebung);
-    expect(advanced.map((e) => e.idShort)).toEqual(["Name", "Identification_v010"]);
+    expect(advanced.map((e) => e.idShort)).toEqual(["Name", "Identification_ADN228_v010"]);
     expect(kinder(advanced[1]).map((e) => e.idShort)).toEqual(["Name"]);
     const basic = bereichsInhalt(zusammenfuehren(vorlage, eintraegeAus(d)).umgebung);
     expect(basic.map((e) => e.idShort)).toEqual(["Name"]);
@@ -162,7 +162,7 @@ describe("Advanced-Regeln", () => {
     const zusammen = "0173-1#02-AAQ373#010/0173-1#01-ADN198#010";
     const d = datei("d.json", [sm("A", [block("Manufacturer", zusammen, [])])], [cd("0173-1#02-AAQ373#010")]);
     const { umgebung, bericht } = zusammenfuehren(vorlage, eintraegeAus(d), ADVANCED);
-    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["Manufacturer_v010"]);
+    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["Manufacturer_ADN198_v010"]);
     const ids = umgebung.conceptDescriptions!.map((c) => c.id);
     expect(ids).toContain("0173-1#02-AAQ373#010");
     expect(bericht.fehlendeCDs.map((f) => f.cdId)).toEqual(["0173-1#01-ADN198#010"]);

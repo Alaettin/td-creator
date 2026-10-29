@@ -33,7 +33,7 @@ interface Behaelter {
   liste: Element[];
   index: Map<string, { quelle: Element; ziel: Element; fund: Fund }>;
   namen: Set<string>;
-  /** idShort-Pfad für den Bericht, z. B. "Identification_v010.Manufacturer_v010." */
+  /** idShort-Pfad für den Bericht, z. B. "Identification_ADN228_v010.Manufacturer_ADN198_v010." */
   pfad: string;
   /** Pfad aus semanticIds, damit Mehrfach-Funde je Ort gezählt werden. */
   ort: string;
@@ -136,7 +136,7 @@ export function zusammenfuehren(
     }
 
     const element = istBlock ? alsBlockHuelle(quelle) : alsTemplateElement(quelle);
-    const gewuenscht = mitVersion(quelle.idShort || "Eigenschaft", quelle.semanticId);
+    const gewuenscht = mitKennung(quelle.idShort || "Eigenschaft", quelle.semanticId);
     element.idShort = freierName(gewuenscht, ziel.namen);
     const angelegt: Fund = { ...fund, idShort: ziel.pfad + element.idShort };
     if (element.idShort !== gewuenscht || !quelle.idShort) {
@@ -175,16 +175,23 @@ export function zusammenfuehren(
   return { umgebung, bericht };
 }
 
-/** Version einer IRDI wie 0173-1#02-AAO677#004: die drei Ziffern nach dem letzten #. */
-export function eclassVersion(referenz: Reference | undefined): string | undefined {
-  return cdId(referenz)?.match(/#(\d{3})$/)?.[1];
+/**
+ * Code und Version einer IRDI wie 0173-1#02-AAO677#004 → AAO677, 004.
+ * Bei zusammengesetzten ids (…#02-AAQ373#010/0173-1#01-ADN198#010) zählt der Teil am Ende.
+ */
+export function eclassKennung(referenz: Reference | undefined): { code: string; version: string } | undefined {
+  const treffer = cdId(referenz)?.match(/#\d{2}-([A-Z0-9]{6})#(\d{3})$/);
+  return treffer ? { code: treffer[1], version: treffer[2] } : undefined;
 }
 
-/** Hängt _v<Version> an, sofern die semanticId eine hat und der Name sie noch nicht trägt. */
-function mitVersion(idShort: string, referenz: Reference | undefined): string {
-  const version = eclassVersion(referenz);
-  if (!version || idShort.endsWith(`_v${version}`)) return idShort;
-  return `${idShort}_v${version}`;
+/** Hängt _<Code>_v<Version> an, sofern die semanticId beides hat; ein vorhandenes _v<Version> wird nicht verdoppelt. */
+function mitKennung(idShort: string, referenz: Reference | undefined): string {
+  const kennung = eclassKennung(referenz);
+  if (!kennung) return idShort;
+  const { code, version } = kennung;
+  if (idShort.endsWith(`_${code}_v${version}`)) return idShort;
+  const stamm = idShort.endsWith(`_v${version}`) ? idShort.slice(0, -`_v${version}`.length) : idShort;
+  return `${stamm}_${code}_v${version}`;
 }
 
 function typBeschreibung(e: Element): string {

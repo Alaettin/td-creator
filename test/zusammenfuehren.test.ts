@@ -74,12 +74,12 @@ describe.skipIf(!beispiel)("mit AAS-6455", () => {
     expect(new Set(namen).size).toBe(namen.length);
   });
 
-  it("trägt in jedem idShort die ECLASS-Version seiner semanticId", () => {
+  it("trägt in jedem idShort ECLASS-Code und Version seiner semanticId", () => {
     for (const e of inhalt) {
-      const version = e.semanticId!.keys[0].value.slice(-3);
-      expect(e.idShort).toMatch(new RegExp(`_v${version}$`));
+      const irdi = e.semanticId!.keys[0].value;
+      expect(e.idShort).toMatch(new RegExp(`_${irdi.slice(-10, -4)}_v${irdi.slice(-3)}$`));
     }
-    expect(inhalt.map((e) => e.idShort)).toContain("Manufacturer_name_v004");
+    expect(inhalt.map((e) => e.idShort)).toContain("Manufacturer_name_AAO677_v004");
   });
 
   it("lässt IDs und alle anderen Teile der Vorlage unverändert", () => {
@@ -161,28 +161,42 @@ describe("Merge-Regeln", () => {
       [],
     );
     const { umgebung, bericht } = zusammenfuehren(vorlage, eintraegeAus(d));
-    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["Temp_v011", "Temp_v012"]);
+    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["Temp_BAA039_v011", "Temp_BAA039_v012"]);
     expect(bericht.umbenannt).toEqual([]);
     expect(bericht.fehlendeCDs).toHaveLength(2);
   });
 
-  it("zählt hoch, wenn zwei Eigenschaften gleichen Namen und gleiche Version haben", () => {
+  it("trennt gleichen Namen und gleiche Version über den ECLASS-Code", () => {
     const d = datei("d.json", [sm("A", [prop("X", "0173-1#02-AAA111#004"), prop("X", "0173-1#02-BBB222#004")])], []);
     const { umgebung, bericht } = zusammenfuehren(vorlage, eintraegeAus(d));
-    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["X_v004", "X_v004_2"]);
-    expect(bericht.umbenannt).toEqual([
-      { idShort: "X_v004_2", von: "X", semanticId: "0173-1#02-BBB222#004", quelle: "d.json › A" },
-    ]);
+    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["X_AAA111_v004", "X_BBB222_v004"]);
+    expect(bericht.umbenannt).toEqual([]);
   });
 
-  it("hängt ohne ECLASS-Version nichts an und verdoppelt ein vorhandenes Suffix nicht", () => {
+  it("zählt hoch, wenn Name, Code und Version gleich sind", () => {
+    // Zweiteilige semanticId: anderer Merge-Schlüssel, aber dieselbe IRDI am Ende.
+    const zweiteilig = prop("X", "0173-1#02-AAA111#004");
+    zweiteilig.semanticId!.keys.unshift({ type: "GlobalReference", value: "Block#1" });
+    const d = datei("d.json", [sm("A", [prop("X", "0173-1#02-AAA111#004"), zweiteilig])], []);
+    const { umgebung, bericht } = zusammenfuehren(vorlage, eintraegeAus(d));
+    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["X_AAA111_v004", "X_AAA111_v004_2"]);
+    expect(bericht.umbenannt.map((u) => u.idShort)).toEqual(["X_AAA111_v004_2"]);
+  });
+
+  it("hängt ohne ECLASS-IRDI nichts an und verdoppelt ein vorhandenes Suffix nicht", () => {
     const d = datei(
       "d.json",
-      [sm("A", [prop("Url", "https://example.com/merkmal/1"), prop("Schon_v005", "0173-1#02-CCC333#005")])],
+      [
+        sm("A", [
+          prop("Url", "https://example.com/merkmal/1"),
+          prop("Schon_v005", "0173-1#02-CCC333#005"),
+          prop("Fertig_DDD444_v006", "0173-1#02-DDD444#006"),
+        ]),
+      ],
       [],
     );
     const { umgebung } = zusammenfuehren(vorlage, eintraegeAus(d));
-    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["Url", "Schon_v005"]);
+    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["Url", "Schon_CCC333_v005", "Fertig_DDD444_v006"]);
   });
 
   it("meldet abweichende Typen derselben semanticId als Konflikt", () => {
@@ -226,10 +240,10 @@ describe("Merge-Regeln", () => {
     const fremd: ConceptDescription = { modelType: "ConceptDescription", id, idShort: "AusDerQuelle" };
     const d = datei("d.json", [sm("A", [prop("Manufacturer_name", id)])], [fremd]);
     const { umgebung, bericht } = zusammenfuehren(vorlage, eintraegeAus(d));
-    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["Manufacturer_name_v004"]);
+    expect(bereichsInhalt(umgebung).map((e) => e.idShort)).toEqual(["Manufacturer_name_AAO677_v004"]);
     const treffer = umgebung.conceptDescriptions!.filter((c) => c.id === id);
     expect(treffer).toEqual([vorlage.conceptDescriptions!.find((c) => c.id === id)]);
-    expect(bericht.cdAusVorlage.map((f) => f.idShort)).toEqual(["Manufacturer_name_v004"]);
+    expect(bericht.cdAusVorlage.map((f) => f.idShort)).toEqual(["Manufacturer_name_AAO677_v004"]);
     expect(bericht.neueCDs).toBe(0);
   });
 
